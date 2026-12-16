@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/sqlc-contrib/sqlc-gen-queries/compare/v0.5.0...v0.5.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **ci:** read APP_CLIENT_ID from vars instead of secrets ([00f447f](https://github.com/sqlc-contrib/sqlc-gen-queries/commit/00f447f802837634341e56d98dba1e4c27b3dcaf))
+
 ## [0.5.0](https://github.com/sqlc-contrib/sqlc-gen-queries/compare/v0.4.0...v0.5.0) (2026-11-07)
 
 
