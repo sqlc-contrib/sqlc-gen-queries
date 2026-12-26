@@ -25,7 +25,7 @@
           inherit version;
           src = pkgs.lib.cleanSource ./.;
           subPackages = [ "cmd/sqlc-gen-queries" ];
-          vendorHash = "sha256-3rnqn+DHlKED7EqzYyEF5jQzxVS4f/LNmlqw3iPBocY=";
+          vendorHash = "sha256-Fq1K+2UrunPiCWgd7zABuzqvrThexgZX5IpHN4MxET8=";
           doInstallCheck = true;
           installCheckPhase = ''
             $out/bin/sqlc-gen-queries --help
