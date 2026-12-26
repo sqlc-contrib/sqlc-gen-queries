@@ -38,6 +38,9 @@ func LoadCatalog(path string) (*Catalog, error) {
 // GetTable retrieves a table by name from the catalog.
 // It searches through all schemas.
 func (x *Catalog) GetTable(name string) *Table {
+	if x == nil {
+		return nil
+	}
 	for i := range x.Schemas {
 		for j := range x.Schemas[i].Tables {
 			if x.Schemas[i].Tables[j].Name == name {
@@ -69,9 +72,12 @@ type Table struct {
 
 // GetColumn retrieves a column by name from the table.
 func (x *Table) GetColumn(name string) *Column {
-	for _, column := range x.Columns {
-		if column.Name == name {
-			return &column
+	if x == nil {
+		return nil
+	}
+	for i := range x.Columns {
+		if x.Columns[i].Name == name {
+			return &x.Columns[i]
 		}
 	}
 
@@ -96,13 +102,15 @@ func (x *Table) GetNonUniqueIndexes() []*Index {
 	return keys
 }
 
-// GetUniqueKeys retrieves all unique keys (primary key and unique indexes) from the table.
+// GetUniqueKeys retrieves all unique keys (primary key and unique indexes) from the table
+// without mutating the underlying table definition.
 func (x *Table) GetUniqueKeys() []*Index {
 	var keys []*Index
 
 	if x.PrimaryKey != nil {
-		x.PrimaryKey.Name = "primary key"
-		keys = append(keys, x.PrimaryKey)
+		pk := *x.PrimaryKey
+		pk.Name = "primary key"
+		keys = append(keys, &pk)
 	}
 
 	for _, index := range x.Indexes {
@@ -117,6 +125,17 @@ func (x *Table) GetUniqueKeys() []*Index {
 	}
 
 	return keys
+}
+
+// IsPrimaryKey reports whether index matches the table's primary key.
+func (x *Table) IsPrimaryKey(index *Index) bool {
+	if x == nil || x.PrimaryKey == nil || index == nil {
+		return false
+	}
+	if index == x.PrimaryKey {
+		return true
+	}
+	return index.Name == "primary key" && slices.Equal(x.PrimaryKey.Parts, index.Parts)
 }
 
 // GeneratedMarker is the text a column's comment carries to mark it as computed
@@ -175,6 +194,9 @@ func (x *Table) GetNonPrimaryKeyColumns() []Column {
 // IsForeignKeyIndex checks if the given index's columns exactly match
 // any foreign key's columns on this table (order-independent).
 func (x *Table) IsForeignKeyIndex(index *Index) bool {
+	if x == nil || index == nil {
+		return false
+	}
 	indexCols := make([]string, len(index.Parts))
 	for i, part := range index.Parts {
 		indexCols[i] = part.Column
@@ -210,9 +232,13 @@ type ColumnRef struct {
 
 // String returns the string representation of the ColumnRef for use in SQL queries.
 func (x *ColumnRef) String() string {
-	column := x.Table.GetColumn(x.Name)
-	// Prepare the column reference in "table.column" format
-	return fmt.Sprintf("%s.%s", x.Table.Name, column.Name)
+	if x == nil || x.Table == nil {
+		return ""
+	}
+	if column := x.Table.GetColumn(x.Name); column != nil {
+		return fmt.Sprintf("%s.%s", x.Table.Name, column.Name)
+	}
+	return fmt.Sprintf("%s.%s", x.Table.Name, x.Name)
 }
 
 // Index represents a database index on one or more columns or expressions.

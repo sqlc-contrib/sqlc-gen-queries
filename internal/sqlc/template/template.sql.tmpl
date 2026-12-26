@@ -5,7 +5,7 @@
 SET search_path TO {{.Schema}};
 
 {{range $idx, $key := .Table.GetUniqueKeys}}{{- $query_name := printf "Get%s%s" (table_name $.Table.Name "one") (query_index $key)}}
-{{- if should_generate $ $query_name (eq $key $.Table.PrimaryKey)}}
+{{- if should_generate $ $query_name ($.Table.IsPrimaryKey $key)}}
 
 -- Get{{table_name $.Table.Name "one"}}{{query_index $key}} retrieves a single row from '{{$.Table.Name}}' by {{$key.Name}}.
 -- Returns the row or an error if not found.
@@ -17,7 +17,7 @@ FROM
 WHERE
     {{query_condition $.Table $key}};
 {{- end}}
-{{- if eq $key $.Table.PrimaryKey}}
+{{- if $.Table.IsPrimaryKey $key}}
 {{- range $fk := $.Table.ForeignKeys}}
 {{- $query_name := printf "Get%s%sWith%s" (table_name $.Table.Name "one") (query_index $key) (table_name (table_ref $fk) "one")}}
 {{- if should_generate $ $query_name false}}
@@ -37,7 +37,7 @@ WHERE
 {{- end}}
 
 {{- $query_name := printf "BatchGet%s%s" (table_name $.Table.Name "many") (query_index $key)}}
-{{- if should_generate $ $query_name (eq $key $.Table.PrimaryKey)}}
+{{- if should_generate $ $query_name ($.Table.IsPrimaryKey $key)}}
 
 -- BatchGet{{table_name $.Table.Name "many"}}{{query_index $key}} retrieves multiple rows from '{{$.Table.Name}}' by {{$key.Name}} in a single batch operation.
 -- Executes the query once for each provided key value and returns individual results.
@@ -49,7 +49,7 @@ FROM
 WHERE
     {{query_condition $.Table $key}};
 {{- end}}
-{{- if eq $key $.Table.PrimaryKey}}
+{{- if $.Table.IsPrimaryKey $key}}
 {{- range $fk := $.Table.ForeignKeys}}
 {{- $query_name := printf "BatchGet%s%sWith%s" (table_name $.Table.Name "many") (query_index $key) (table_name (table_ref $fk) "one")}}
 {{- if should_generate $ $query_name false}}
@@ -68,8 +68,9 @@ WHERE
 {{- end}}
 {{- end}}
 
+{{- if $.Table.GetNonPrimaryKeyColumns}}
 {{- $query_name := printf "Update%s%s" (table_name $.Table.Name "one") (query_index $key)}}
-{{- if should_generate $ $query_name (eq $key $.Table.PrimaryKey)}}
+{{- if should_generate $ $query_name ($.Table.IsPrimaryKey $key)}}
 
 -- Update{{table_name $.Table.Name "one"}}{{query_index $key}} updates a row in '{{$.Table.Name}}' identified by {{$key.Name}}.
 -- Uses update_mask to specify which fields to update. Returns the updated row.
@@ -89,10 +90,10 @@ RETURNING *;
 {{- end}}
 
 {{- $query_name := printf "ExecUpdate%s%s" (table_name $.Table.Name "one") (query_index $key)}}
-{{- if should_generate $ $query_name (eq $key $.Table.PrimaryKey)}}
+{{- if should_generate $ $query_name ($.Table.IsPrimaryKey $key)}}
 
 -- ExecUpdate{{table_name $.Table.Name "one"}}{{query_index $key}} updates a row in '{{$.Table.Name}}' identified by {{$key.Name}}.
--- Uses update_mask to specify which fields to update. Returns number of affected rows.
+-- Uses update_mask to specify which fields to update. Executes without returning rows.
 -- name: {{$query_name}} :exec
 UPDATE {{$.Table.Name}}
 SET
@@ -108,7 +109,7 @@ WHERE
 {{- end}}
 
 {{- $query_name := printf "BatchUpdate%s%s" (table_name $.Table.Name "many") (query_index $key)}}
-{{- if should_generate $ $query_name (eq $key $.Table.PrimaryKey)}}
+{{- if should_generate $ $query_name ($.Table.IsPrimaryKey $key)}}
 
 -- BatchUpdate{{table_name $.Table.Name "many"}}{{query_index $key}} updates multiple rows in '{{$.Table.Name}}' by {{$key.Name}} in a single batch operation.
 -- Uses update_mask for each row to specify which fields to update. Returns updated rows.
@@ -128,10 +129,10 @@ RETURNING *;
 {{- end}}
 
 {{- $query_name := printf "BatchExecUpdate%s%s" (table_name $.Table.Name "many") (query_index $key)}}
-{{- if should_generate $ $query_name (eq $key $.Table.PrimaryKey)}}
+{{- if should_generate $ $query_name ($.Table.IsPrimaryKey $key)}}
 
 -- BatchExecUpdate{{table_name $.Table.Name "many"}}{{query_index $key}} updates multiple rows in '{{$.Table.Name}}' by {{$key.Name}} in a single batch operation.
--- Uses update_mask for each row to specify which fields to update. Returns number of affected rows.
+-- Uses update_mask for each row to specify which fields to update. Executes without returning rows.
 -- name: {{$query_name}} :batchexec
 UPDATE {{$.Table.Name}}
 SET
@@ -145,9 +146,10 @@ SET
 WHERE
     {{query_condition $.Table $key}};
 {{- end}}
+{{- end}}
 
 {{- $query_name := printf "Delete%s%s" (table_name $.Table.Name "one") (query_index $key)}}
-{{- if should_generate $ $query_name (eq $key $.Table.PrimaryKey)}}
+{{- if should_generate $ $query_name ($.Table.IsPrimaryKey $key)}}
 
 -- Delete{{table_name $.Table.Name "one"}}{{query_index $key}} deletes a single row from '{{$.Table.Name}}' by {{$key.Name}}.
 -- Returns the deleted row or an error if not found.
@@ -159,10 +161,10 @@ RETURNING *;
 {{- end}}
 
 {{- $query_name := printf "ExecDelete%s%s" (table_name $.Table.Name "one") (query_index $key)}}
-{{- if should_generate $ $query_name (eq $key $.Table.PrimaryKey)}}
+{{- if should_generate $ $query_name ($.Table.IsPrimaryKey $key)}}
 
 -- ExecDelete{{table_name $.Table.Name "one"}}{{query_index $key}} deletes a single row from '{{$.Table.Name}}' by {{$key.Name}}.
--- Returns number of affected rows (0 if not found, 1 if deleted).
+-- Executes without returning rows.
 -- name: {{$query_name}} :exec
 DELETE FROM {{$.Table.Name}}
 WHERE
@@ -170,7 +172,7 @@ WHERE
 {{- end}}
 
 {{- $query_name := printf "BatchDelete%s%s" (table_name $.Table.Name "many") (query_index $key)}}
-{{- if should_generate $ $query_name (eq $key $.Table.PrimaryKey)}}
+{{- if should_generate $ $query_name ($.Table.IsPrimaryKey $key)}}
 
 -- BatchDelete{{table_name $.Table.Name "many"}}{{query_index $key}} deletes multiple rows from '{{$.Table.Name}}' by {{$key.Name}} in a single batch operation.
 -- Executes the delete once for each provided key value and returns deleted rows.
@@ -182,7 +184,7 @@ RETURNING *;
 {{- end}}
 
 {{- $query_name := printf "BatchExecDelete%s%s" (table_name $.Table.Name "many") (query_index $key)}}
-{{- if should_generate $ $query_name (eq $key $.Table.PrimaryKey)}}
+{{- if should_generate $ $query_name ($.Table.IsPrimaryKey $key)}}
 
 -- BatchExecDelete{{table_name $.Table.Name "many"}}{{query_index $key}} deletes multiple rows from '{{$.Table.Name}}' by {{$key.Name}} in a single batch operation.
 -- Executes the delete once for each provided key value and returns number of affected rows.
@@ -194,6 +196,7 @@ WHERE
 
 {{end}}
 
+{{- if .Table.GetWritableColumns}}
 {{- $query_name := printf "Insert%s" (table_name .Table.Name "one")}}
 {{- if should_generate $ $query_name true}}
 
@@ -216,7 +219,7 @@ RETURNING *;
 {{- if should_generate $ $query_name true}}
 
 -- ExecInsert{{table_name .Table.Name "one"}} inserts a new row into '{{.Table.Name}}'.
--- Returns number of affected rows (should always be 1 on success).
+-- Executes without returning rows.
 -- name: {{$query_name}} :exec
 INSERT INTO {{.Table.Name}} (
 {{ range $i, $column := .Table.GetWritableColumns}}{{if $i}},
@@ -279,6 +282,7 @@ INSERT INTO {{.Table.Name}} (
 {{- end}}
 );
 {{- end}}
+{{- end}}
 {{- $query_name := printf "List%s" (table_name .Table.Name "many")}}
 {{- if should_generate $ $query_name true}}
 
@@ -286,7 +290,7 @@ INSERT INTO {{.Table.Name}} (
 --
 -- Filtering and ordering:
 --   The commented markers in WHERE and ORDER BY are placeholders for a runtime
---   query rewriter (e.g. sqlc-gen-template) to substitute filter and order
+--   query rewriter (e.g. pgxquery) to substitute filter and order
 --   expressions. When left unreplaced they remain SQL comments, so the
 --   query returns all rows ordered by primary key.
 --
@@ -317,7 +321,7 @@ OFFSET
 --
 -- Filtering and ordering:
 --   The commented markers in WHERE and ORDER BY are placeholders for a runtime
---   query rewriter (e.g. sqlc-gen-template) to substitute filter and order
+--   query rewriter (e.g. pgxquery) to substitute filter and order
 --   expressions. When left unreplaced they remain SQL comments, so the
 --   query returns all matching rows ordered by primary key.
 --
