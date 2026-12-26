@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/sqlc-contrib/sqlc-gen-queries/compare/v0.5.1...v0.5.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* align CI/hygiene and resolve P0 bugs ([#114](https://github.com/sqlc-contrib/sqlc-gen-queries/issues/114)) ([e5dba9f](https://github.com/sqlc-contrib/sqlc-gen-queries/commit/e5dba9ffb652a2ac849e902731c23a7134acabfd))
+
 ## [0.5.1](https://github.com/sqlc-contrib/sqlc-gen-queries/compare/v0.5.0...v0.5.1) (2026-12-16)
 
 
