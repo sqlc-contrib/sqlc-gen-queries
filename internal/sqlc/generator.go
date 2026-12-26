@@ -28,6 +28,16 @@ type Generator struct {
 
 // Generate generates the queries based on the configuration.
 func (x *Generator) Generate() error {
+	if x == nil {
+		return fmt.Errorf("sqlc-gen-queries: generator is nil")
+	}
+	if x.Config == nil {
+		return fmt.Errorf("sqlc-gen-queries: config is nil")
+	}
+	if x.Catalog == nil {
+		return fmt.Errorf("sqlc-gen-queries: catalog is nil")
+	}
+
 	// Context holds data for template execution
 	type Context struct {
 		Engine       string
@@ -40,6 +50,9 @@ func (x *Generator) Generate() error {
 	opts := map[string]any{
 		// Table Functions
 		"table_ref": func(fk ForeignKey) string {
+			if len(fk.Columns) == 0 {
+				return fk.References.Table
+			}
 			column := fk.Columns[0]
 			// If the column name starts with the referenced table name, use that as the role
 			if strings.HasPrefix(column, fk.References.Table+"_") {
@@ -63,10 +76,14 @@ func (x *Generator) Generate() error {
 			}
 			return ""
 		},
-		"table_join": func(table Table, fk ForeignKey) string {
-			// We assume the foreign key references another table in the same catalog
-			// Otherwise it will return nil and likely panic
+		"table_join": func(table Table, fk ForeignKey) (string, error) {
 			tableRef := x.Catalog.GetTable(fk.References.Table)
+			if tableRef == nil {
+				return "", fmt.Errorf("foreign key %q references unknown table %q", fk.Name, fk.References.Table)
+			}
+			if len(fk.Columns) != len(fk.References.Columns) {
+				return "", fmt.Errorf("foreign key %q column count mismatch (%d vs %d)", fk.Name, len(fk.Columns), len(fk.References.Columns))
+			}
 
 			jtype := "INNER JOIN"
 			// Determine join type: LEFT JOIN if any FK column is nullable
@@ -82,7 +99,6 @@ func (x *Generator) Generate() error {
 			for i := range fk.Columns {
 				column := fk.Columns[i]
 				columnRef := fk.References.Columns[i]
-				// We assume the columns exist; otherwise it will likely panic
 				condition.AddColumnRef(
 					&ColumnRef{
 						Table: &table,
@@ -95,13 +111,16 @@ func (x *Generator) Generate() error {
 				)
 			}
 
-			return fmt.Sprintf("%s %s ON %s", jtype, tableRef.Name, condition.String())
+			return fmt.Sprintf("%s %s ON %s", jtype, tableRef.Name, condition.String()), nil
 		},
 		"table_embed": func(table string) string {
 			return fmt.Sprintf("sqlc.embed(%s)", table)
 		},
 		// Query Functions
 		"query_condition": func(table Table, index *Index) string {
+			if index == nil {
+				return ""
+			}
 			condition := &CompositeCondition{Operator: "AND"}
 			// Build the condition clause
 			for _, part := range index.Parts {
@@ -118,8 +137,7 @@ func (x *Generator) Generate() error {
 			return argument.String()
 		},
 		"query_index": func(index *Index) string {
-			// Don't add suffix for primary key lookups
-			if index.Name == "primary key" {
+			if index == nil || index.Name == "primary key" {
 				return ""
 			}
 
@@ -162,7 +180,7 @@ func (x *Generator) Generate() error {
 	}
 
 	for _, config := range x.Config.SQL {
-		if err := os.MkdirAll(config.Queries, os.ModePerm); err != nil {
+		if err := os.MkdirAll(config.Queries, 0o755); err != nil {
 			return err
 		}
 
@@ -171,21 +189,26 @@ func (x *Generator) Generate() error {
 		include := config.GetIncludeSet()
 		exclude := config.GetExcludeSet()
 
+		// Count selected table names across schemas to disambiguate collisions.
+		tableCounts := make(map[string]int)
+		for _, schema := range x.Catalog.Schemas {
+			for _, table := range schema.Tables {
+				if tableSelected(include, exclude, schema.Name, table.Name) {
+					tableCounts[table.Name]++
+				}
+			}
+		}
+
 		for _, schema := range x.Catalog.Schemas {
 			for _, table := range schema.Tables {
 				if !tableSelected(include, exclude, schema.Name, table.Name) {
 					continue
 				}
 
-				file, err := os.Create(
-					filepath.Join(config.Queries,
-						fmt.Sprintf("%s.sql", table.Name)),
-				)
-				if err != nil {
-					return err
+				filename := fmt.Sprintf("%s.sql", table.Name)
+				if tableCounts[table.Name] > 1 && schema.Name != "" {
+					filename = fmt.Sprintf("%s_%s.sql", schema.Name, table.Name)
 				}
-				//nolint:all
-				defer file.Close()
 
 				ctx := Context{
 					Engine:       config.Engine,
@@ -201,7 +224,7 @@ func (x *Generator) Generate() error {
 				}
 
 				data := blank.ReplaceAll(buffer.Bytes(), []byte("\n\n"))
-				if _, err := file.Write(data); err != nil {
+				if err := writeQueryFile(filepath.Join(config.Queries, filename), data); err != nil {
 					return err
 				}
 			}
@@ -209,4 +232,18 @@ func (x *Generator) Generate() error {
 	}
 
 	return nil
+}
+
+func writeQueryFile(path string, data []byte) (retErr error) {
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if closeErr := file.Close(); closeErr != nil && retErr == nil {
+			retErr = closeErr
+		}
+	}()
+	_, err = file.Write(data)
+	return err
 }

@@ -1,11 +1,6 @@
 {
   description = "sqlc-gen-queries - SQLC Queries Generator";
 
-  nixConfig = {
-    extra-substituters = [ "https://nixos-contrib.cachix.org" ];
-    extra-trusted-public-keys = [ "nixos-contrib.cachix.org-1:WRyXCyMQGjYEEC87RdlW4ZbK/R3Ia4/WGYEoIP9X/o0=" ];
-  };
-
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-utils.url = "github:numtide/flake-utils";
@@ -25,7 +20,7 @@
           inherit version;
           src = pkgs.lib.cleanSource ./.;
           subPackages = [ "cmd/sqlc-gen-queries" ];
-          vendorHash = "sha256-3rnqn+DHlKED7EqzYyEF5jQzxVS4f/LNmlqw3iPBocY=";
+          vendorHash = "sha256-Fq1K+2UrunPiCWgd7zABuzqvrThexgZX5IpHN4MxET8=";
           doInstallCheck = true;
           installCheckPhase = ''
             $out/bin/sqlc-gen-queries --help
